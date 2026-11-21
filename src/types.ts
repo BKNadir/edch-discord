@@ -37,6 +37,11 @@ export interface GuildConfig {
   revoked: Record<string, number>;
   /** The tick of the last daily recap (ISO), so each BGS day gets one (threads.ts). */
   recapTick?: string;
+  /**
+   * The status post the bot keeps up to date (autoStatus.ts): its channel (a forum post or a
+   * thread) and message.
+   */
+  statusPost?: { channelId: string; messageId: string };
 }
 
 /** What EDCH counts (docs/BGS_SYNC.md in EDCH). */
@@ -146,7 +151,12 @@ export interface DiscordApi {
   /** Messages after `afterId` (oldest first), at most 100. */
   messagesAfter(channelId: string, afterId: string): Promise<DiscordMessage[]>;
   sendMessage(channelId: string, message: string | MessagePayload): Promise<DiscordMessage>;
-  editMessage(channelId: string, messageId: string, content: string): Promise<void>;
+  /** Replaces a message of the bot (its text, or text and cards). */
+  editMessage(channelId: string, messageId: string, message: string | MessagePayload): Promise<void>;
+  /** The servers the bot is in (their ids). */
+  botGuilds(): Promise<string[]>;
+  /** Reopens an archived thread or forum post of the bot, so its messages can be edited. */
+  reopenThread(threadId: string): Promise<void>;
   pinMessage(channelId: string, messageId: string): Promise<void>;
   /** Sends a direct message; false when the member doesn't accept them from the server's members. */
   sendDirectMessage(userId: string, content: string): Promise<boolean>;

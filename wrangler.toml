@@ -12,3 +12,8 @@
 name = "edch-discord"
 main = "src/index.ts"
 compatibility_date = "2026-06-01"
+
+# Every 15 minutes: the factions' status post in #edch-bgs, from EDCN (src/autoStatus.ts; only
+# when EDCN_APP and EDCN_FINGERPRINT are set). Cron triggers are part of Cloudflare's free plan.
+[triggers]
+crons = ["*/15 * * * *"]

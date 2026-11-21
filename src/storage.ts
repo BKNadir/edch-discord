@@ -154,6 +154,8 @@ export async function readConfig(
         if (/^\d{17,20}$/.test(user) && Number.isInteger(time)) revoked[user] = time as number;
       const recapTick = typeof raw.recap === "string" && Number.isFinite(Date.parse(raw.recap)) ? raw.recap : undefined;
       const id = (value: unknown) => (typeof value === "string" && /^\d{17,20}$/.test(value) ? value : undefined);
+      const statusChannel = id(raw.status?.c);
+      const statusMessage = id(raw.status?.m);
       return {
         config: {
           factions,
@@ -163,6 +165,7 @@ export async function readConfig(
           linkChannelId: id(raw.link),
           revoked,
           recapTick,
+          statusPost: statusChannel && statusMessage ? { channelId: statusChannel, messageId: statusMessage } : undefined,
         },
         messageId: message.id,
       };
@@ -185,6 +188,7 @@ export function configMessage(config: GuildConfig): string {
     link: config.linkChannelId,
     revoked: config.revoked,
     recap: config.recapTick,
+    status: config.statusPost ? { c: config.statusPost.channelId, m: config.statusPost.messageId } : undefined,
   });
   const followed = config.factions.length ? config.factions.map((f) => `**${f}**`).join(", ") : "none yet";
   return `**EDCH settings** (written by the bot: change them with /bgs setup and /bgs faction)\nFactions: ${followed} · role: <@&${config.roleId}>\n\`\`\`json\n${json}\n\`\`\``;

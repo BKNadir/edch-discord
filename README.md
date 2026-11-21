@@ -20,7 +20,8 @@ running) or on a Linux machine of its own, installed from a PC by a setup page.
   text channel with threads, and `/bgs setup` says so. One post (or thread) per system
   where the squadron works or a followed faction is, with a line per report ("@member · 3 missions
   (+7 inf.) · trade 12M") and a line when a member's visit shows the influence or states changed
-  ("🛰️ @member · Faction 34.2 % (Boom) · closest Rival 30.1 %").
+  ("🛰️ @member · Faction 34.2 % (Boom) · closest Rival 30.1 %"). Connected to EDCN (below), a
+  "🛰️ Factions status" post there shows how each followed faction stands, updated every 15 minutes.
   Discord archives a thread after 3 days without a line (a quiet system); the next report about it
   reopens it. After each BGS tick, the first report posts the past day's recap there (a post of
   its own in a forum).
@@ -222,8 +223,11 @@ every key) and optionally `DISCORD_GUILD_ID`, `EDCN_APP` and `EDCN_FINGERPRINT` 
 [EDCN](https://edcn.koinkoin.duckdns.org/) is the EDDN collector of EDCH's maintainer: it keeps
 every system's factions as players' tools report them. Connected to it, the bot answers
 `/bgs status` (where each followed faction is and how it stands now: influence, states, its lead
-over the closest rival, systems at risk marked ⚠️, how old the data is) and `/bgs summary` adds
-each system's influence now. Ask for access on EDCN's page ("Ask for access" tab, as a server
+over the closest rival, systems at risk marked ⚠️, how old the data is), `/bgs summary` adds
+each system's influence now, and the bot keeps a **"🛰️ Factions status"** post in `#edch-bgs` up to
+date on its own, every 15 minutes (one post edited, not a new message each time; deleted, it is
+made again). On Cloudflare a cron trigger wakes the Worker (`wrangler.toml`, part of the free
+plan); on a machine, a timer of the bot. Ask for access on EDCN's page ("Ask for access" tab, as a server
 application); once accepted, put the identifier and the fingerprint it gives in the setup page or
 the admin page (EDCN identifier, EDCN fingerprint), or as the secrets `EDCN_APP` and
 `EDCN_FINGERPRINT`. They stay secrets of your copy, never in the code. The bot then sends EDCN

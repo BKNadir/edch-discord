@@ -99,6 +99,23 @@ const server = createServer(async (req, res) => {
   }
 });
 
+// Every 15 minutes (at :00, :15, :30, :45), as the Worker's cron trigger does: the factions'
+// status post, from EDCN (dist-node/autoStatus.js; nothing without EDCN's settings).
+const { updateAllStatus } = await import(join(ROOT, "dist-node", "autoStatus.js"));
+const { discordRest } = await import(join(ROOT, "dist-node", "discordRest.js"));
+const QUARTER = 15 * 60_000;
+const runStatus = () =>
+  updateAllStatus(discordRest(env.DISCORD_BOT_TOKEN), env).catch((error) =>
+    console.error(`status: ${error?.message ?? error}`),
+  );
+setTimeout(
+  () => {
+    void runStatus();
+    setInterval(runStatus, QUARTER);
+  },
+  QUARTER - (Date.now() % QUARTER),
+);
+
 const port = Number(env.PORT) || 8787;
 // Only on this machine: the reverse proxy is what the Internet reaches.
 server.listen(port, "127.0.0.1", () => console.log(`EDCH bot listening on 127.0.0.1:${port} for ${publicOrigin}`));

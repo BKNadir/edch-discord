@@ -134,8 +134,15 @@ export function discordRest(botToken: string): DiscordApi {
     },
     sendMessage: (channelId, message) =>
       json<DiscordMessage>("POST", `/channels/${channelId}/messages`, asBody(message)),
-    async editMessage(channelId, messageId, content) {
-      await json("PATCH", `/channels/${channelId}/messages/${messageId}`, { content, ...quiet });
+    async editMessage(channelId, messageId, message) {
+      await json("PATCH", `/channels/${channelId}/messages/${messageId}`, { ...asBody(message), ...quiet });
+    },
+    async botGuilds() {
+      const guilds = await json<{ id: string }[]>("GET", "/users/@me/guilds?limit=200");
+      return guilds.map((g) => g.id);
+    },
+    async reopenThread(threadId) {
+      await json("PATCH", `/channels/${threadId}`, { archived: false });
     },
     async pinMessage(channelId, messageId) {
       const response = await call("PUT", `/channels/${channelId}/pins/${messageId}`);

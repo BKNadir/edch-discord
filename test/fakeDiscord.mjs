@@ -55,10 +55,24 @@ export function fakeDiscord() {
       c.messages.push(message);
       return message;
     },
-    async editMessage(channelId, messageId, content) {
-      const m = channels.get(channelId)?.messages.find((x) => x.id === messageId);
-      if (!m) throw new Error("unknown message");
-      m.content = content;
+    async editMessage(channelId, messageId, message) {
+      const channel = channels.get(channelId);
+      const m = channel?.messages.find((x) => x.id === messageId);
+      if (!m) throw new DiscordHttpError(404, "PATCH message");
+      // Like Discord: an archived thread's messages can't be edited until it is reopened.
+      if (channel.archived) throw new DiscordHttpError(400, "PATCH message (archived thread)");
+      const { content, embeds } = typeof message === "string" ? { content: message } : message;
+      if (content !== undefined) m.content = content;
+      if (embeds !== undefined) m.embeds = embeds;
+      calls.push(["edit", channelId]);
+    },
+    async botGuilds() {
+      return [...guilds.keys()];
+    },
+    async reopenThread(threadId) {
+      const thread = channels.get(threadId);
+      if (!thread) throw new DiscordHttpError(404, "PATCH channel");
+      thread.archived = false;
     },
     async pinMessage(channelId, messageId) {
       channels.get(channelId).pins.add(messageId);
@@ -108,7 +122,8 @@ export function fakeDiscord() {
       if (firstMessage !== undefined) {
         const { content = "", embeds = [] } =
           typeof firstMessage === "string" ? { content: firstMessage } : firstMessage;
-        channels.get(id).messages.push({ id: newId(), content, embeds, author: { id: BOT_ID }, timestamp: "" });
+        // Like Discord: a forum post's first message has the post's id.
+        channels.get(id).messages.push({ id, content, embeds, author: { id: BOT_ID }, timestamp: "" });
       }
       return id;
     },
@@ -176,6 +191,12 @@ export function fakeDiscord() {
       return Object.fromEntries(
         [...channels.entries()].filter(([, c]) => c.parent === channelId).map(([id, c]) => [c.name, { id, ...c }]),
       );
+    },
+    /** The threads of a channel as a list (several may share a name), the live objects. */
+    threadList(channelId) {
+      return [...channels.entries()]
+        .filter(([, c]) => c.parent === channelId)
+        .map(([id, c]) => Object.assign(c, { id }));
     },
     archive(threadId) {
       channels.get(threadId).archived = true;

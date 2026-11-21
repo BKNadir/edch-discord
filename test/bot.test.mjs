@@ -13,6 +13,7 @@ import { verifyDiscordSignature } from "../dist-test/crypto.js";
 import { summaryText } from "../dist-test/summary.js";
 import { edcnFactionOf } from "../dist-test/edcn.js";
 import { statusLine } from "../dist-test/status.js";
+import { updateAllStatus, updateGuildStatus, STATUS_TITLE } from "../dist-test/autoStatus.js";
 
 const SECRET = "test secret, long enough to be a real one";
 const GUILD_A = "1200000000000000001";
@@ -904,4 +905,45 @@ test("summary: each system's influence now, from EDCN, next to the work done", a
   assert.match(text, /\*\*Synuefe XR-H d11-102\*\*: 1 missions \(\+3 inf\.\) · now 42\.4 % \(Boom\) —/);
   // Without EDCN, as before.
   assert.doesNotMatch(summaryText("Faction A", "x", [{ ...ACTION, userId: PILOT }]), /now/);
+});
+
+test("factions status: one post kept up to date on its own, reopened when archived, made again when deleted", async () => {
+  const { discord } = await twoServers();
+  const edcnEnv = env({ EDCN_APP: "edch-discord-test", EDCN_FINGERPRINT: "0123456789abcdef0123456789abcdef" });
+  const ask = async (name) => (name === "Faction A" ? EDCN_A : []);
+  const forum = bgsChannel(discord, GUILD_A);
+  const posts = () => discord.threadList(forum).filter((t) => t.name === STATUS_TITLE);
+
+  // First run: a post in #edch-bgs, its place kept in the settings.
+  assert.equal(await updateGuildStatus(discord.api, edcnEnv, GUILD_A, NOW, ask), true);
+  assert.equal(posts().length, 1);
+  const [post] = posts();
+  assert.match(post.messages[0].content, /Factions status · updated <t:\d+:R>/);
+  assert.equal(post.messages[0].embeds[0].title, "Faction A");
+  const sync = (await import("../dist-test/storage.js")).findChannel;
+  const syncChannel = await sync(discord.api, GUILD_A);
+  const saved = (await readConfig(discord.api, syncChannel, BOT_ID)).config.statusPost;
+  assert.equal(saved.channelId, post.id);
+
+  // Later runs edit the same post: no new message.
+  await updateGuildStatus(discord.api, edcnEnv, GUILD_A, NOW + 900_000, ask);
+  assert.equal(posts().length, 1);
+  assert.equal(posts()[0].messages.length, 1);
+
+  // Archived by Discord: reopened, then edited.
+  discord.archive(posts()[0].id);
+  await updateGuildStatus(discord.api, edcnEnv, GUILD_A, NOW + 1_800_000, ask);
+  assert.equal(posts()[0].archived, false);
+  assert.equal(posts().length, 1);
+
+  // Deleted by an admin: a new post.
+  posts()[0].messages.length = 0;
+  await updateGuildStatus(discord.api, edcnEnv, GUILD_A, NOW + 2_700_000, ask);
+  assert.equal(posts().length, 2);
+
+  // EDCN not answering: the post keeps its last state.
+  assert.equal(await updateGuildStatus(discord.api, edcnEnv, GUILD_A, NOW, async () => null), false);
+
+  // Without EDCN's settings, the run does nothing.
+  assert.equal(await updateAllStatus(discord.api, env(), NOW), 0);
 });
