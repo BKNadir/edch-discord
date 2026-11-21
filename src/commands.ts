@@ -14,7 +14,9 @@
 //   /bgs faction list      the factions followed, as a card; admins also get menus to change them
 //   /bgs link              their EDCH key, by direct message
 //   /bgs unlink            a member cancels their own keys
-//   /bgs summary [period] [faction]   what the squadron did, one card per faction
+//   /bgs summary [period] [faction]   what the squadron did, one card per faction (with each
+//       system's influence now, from EDCN, when this copy is connected to it)
+//   /bgs status [faction]   where each followed faction is and how it stands, from EDCN
 // Slash commands leave nothing in the channel: every answer is seen by the member only.
 // Answers that need Discord's API are deferred (Discord gives 3 seconds) and written after.
 // Faction names are offered as you type (autocomplete): when one is added, those the members saw
@@ -37,7 +39,9 @@ import {
   writeConfig,
 } from "./storage.js";
 import { sameFaction } from "./report.js";
-import { EMBED_COLOR, summaryEmbeds } from "./summary.js";
+import { EMBED_COLOR, summaryEmbeds, type NowInfluence } from "./summary.js";
+import { statusEmbeds } from "./status.js";
+import type { EdcnFactionSystem } from "./edcn.js";
 import { type DiscordApi, DiscordHttpError, type Env, type GuildConfig, type MessagePayload } from "./types.js";
 
 /** Permission bits: Administrator, Manage Server. */
@@ -88,6 +92,8 @@ export interface Context {
   tick: () => Promise<string | null>;
   /** The game's factions matching a text (autocomplete of /bgs faction add), from the bundled list. */
   searchFactions?: (typed: string) => Promise<string[]>;
+  /** A faction's systems from EDCN (edcn.ts); null when this copy isn't connected or it can't answer. */
+  edcnFaction?: (faction: string) => Promise<EdcnFactionSystem[] | null>;
 }
 
 /** What to answer now, and the work that finishes the answer afterwards. */
@@ -514,10 +520,38 @@ export async function handleInteraction(interaction: Interaction, ctx: Context):
           own = actions.filter((a) => sameFaction(a.faction ?? factions[0] ?? "", factions[index]));
           factions = [factions[index]];
         }
-        const shown = summaryEmbeds(factions, label, own);
+        // Each system's influence now, from EDCN (when connected): one call per faction shown.
+        const now: NowInfluence = new Map();
+        if (ctx.edcnFaction)
+          await Promise.all(
+            factions.map(async (f) => {
+              const systems = await ctx.edcnFaction!(f);
+              if (systems) now.set(f, new Map(systems.map((s) => [s.system.toLowerCase(), s])));
+            }),
+          );
+        const shown = summaryEmbeds(factions, label, own, now);
         return shown.length ? { embeds: shown } : `Nothing reported ${label}.`;
       });
     }
+
+    case "status":
+      return deferred(async () => {
+        const loaded = await load();
+        if (typeof loaded === "string") return loaded;
+        if (!admin && !member.roles.includes(loaded.config.roleId))
+          return `You need the <@&${loaded.config.roleId}> role to see the status.`;
+        if (!ctx.edcnFaction)
+          return "This bot isn't connected to EDCN: its admin can add EDCN's identifier and fingerprint (README, \"EDCN\").";
+        let factions = loaded.config.factions;
+        if (!factions.length) return "No faction followed yet: an admin adds one with `/bgs faction add`.";
+        if (factionName) {
+          const index = findFaction(factions, factionName);
+          if (index < 0) return `**${factionName}** isn't followed: \`/bgs faction list\` shows those that are.`;
+          factions = [factions[index]];
+        }
+        const found = await Promise.all(factions.map(async (name) => ({ name, systems: await ctx.edcnFaction!(name) })));
+        return { embeds: statusEmbeds(found, ctx.now) };
+      });
 
     default:
       return reply("Unknown command.");

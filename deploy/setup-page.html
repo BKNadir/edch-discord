@@ -303,6 +303,11 @@
         <label for="DISCORD_GUILD_ID" data-t="guild"></label
         ><input id="DISCORD_GUILD_ID" inputmode="numeric" autocomplete="off" />
         <div class="sub" data-t="guildHelp"></div>
+        <label for="EDCN_APP" data-t="edcnApp"></label
+        ><input id="EDCN_APP" autocomplete="off" spellcheck="false" />
+        <label for="EDCN_FINGERPRINT" data-t="edcnPrint"></label
+        ><input id="EDCN_FINGERPRINT" type="password" autocomplete="off" />
+        <div class="sub" data-t="edcnHelp"></div>
         <div id="duck">
           <label for="DUCKDNS_DOMAIN" data-t="duckName"></label
           ><input id="DUCKDNS_DOMAIN" placeholder="mysquadron" autocomplete="off" />
@@ -364,6 +369,9 @@
           settingsTitle: "Discord settings",
           token: "Bot token",
           guild: "Your Discord server's ID (optional)",
+          edcnApp: "EDCN identifier (optional)",
+          edcnPrint: "EDCN fingerprint (optional)",
+          edcnHelp: "From EDCN's maintainer (EDCN's page, \"Ask for access\"): /bgs status then shows where your factions stand now.",
           guildHelp:
             "Right-click your server (developer mode on) → Copy Server ID: the bot then answers that server only.",
           duckName: "DuckDNS name",
@@ -470,6 +478,9 @@
           settingsTitle: "Réglages Discord",
           token: "Token du bot",
           guild: "ID de ton serveur Discord (facultatif)",
+          edcnApp: "Identifiant EDCN (facultatif)",
+          edcnPrint: "Empreinte EDCN (facultatif)",
+          edcnHelp: "Donnés par le responsable d'EDCN (page d'EDCN, « Ask for access ») : /bgs status montre alors où en sont tes factions.",
           guildHelp:
             "Clic droit sur ton serveur (mode développeur activé) → Copier l'identifiant du serveur : le bot ne répond alors qu'à ce serveur.",
           duckName: "Nom DuckDNS",
@@ -577,6 +588,9 @@
           settingsTitle: "Discord-Einstellungen",
           token: "Bot-Token",
           guild: "ID deines Discord-Servers (optional)",
+          edcnApp: "EDCN-Kennung (optional)",
+          edcnPrint: "EDCN-Fingerabdruck (optional)",
+          edcnHelp: "Vom Betreiber von EDCN (EDCN-Seite, „Ask for access“): /bgs status zeigt dann, wie deine Fraktionen gerade stehen.",
           guildHelp:
             "Rechtsklick auf deinen Server (Entwicklermodus an) → Server-ID kopieren: der Bot antwortet dann nur diesem Server.",
           duckName: "DuckDNS-Name",
@@ -683,6 +697,9 @@
           settingsTitle: "Ajustes de Discord",
           token: "Token del bot",
           guild: "ID de tu servidor de Discord (opcional)",
+          edcnApp: "Identificador de EDCN (opcional)",
+          edcnPrint: "Huella de EDCN (opcional)",
+          edcnHelp: "Los da el responsable de EDCN (página de EDCN, «Ask for access»): /bgs status muestra entonces cómo están tus facciones.",
           guildHelp:
             "Clic derecho en tu servidor (modo desarrollador activado) → Copiar ID del servidor: así el bot solo responde a ese servidor.",
           duckName: "Nombre DuckDNS",
@@ -789,6 +806,9 @@
           settingsTitle: "Configurações do Discord",
           token: "Token do bot",
           guild: "ID do seu servidor do Discord (opcional)",
+          edcnApp: "Identificador do EDCN (opcional)",
+          edcnPrint: "Impressão digital do EDCN (opcional)",
+          edcnHelp: "Fornecidos pelo responsável do EDCN (página do EDCN, \"Ask for access\"): o /bgs status mostra então como estão suas facções.",
           guildHelp:
             "Clique com o botão direito no seu servidor (modo desenvolvedor ativado) → Copiar ID do servidor: assim o bot só responde a esse servidor.",
           duckName: "Nome DuckDNS",
@@ -894,6 +914,9 @@
           settingsTitle: "Настройки Discord",
           token: "Токен бота",
           guild: "ID вашего сервера Discord (необязательно)",
+          edcnApp: "Идентификатор EDCN (необязательно)",
+          edcnPrint: "Отпечаток EDCN (необязательно)",
+          edcnHelp: "Выдаёт администратор EDCN (страница EDCN, «Ask for access»): тогда /bgs status показывает, как сейчас обстоят дела ваших фракций.",
           guildHelp:
             "Правый клик по серверу (режим разработчика включён) → Копировать ID сервера: тогда бот отвечает только этому серверу.",
           duckName: "Имя DuckDNS",
@@ -976,6 +999,8 @@
         "DISCORD_PUBLIC_KEY",
         "DISCORD_BOT_TOKEN",
         "DISCORD_GUILD_ID",
+        "EDCN_APP",
+        "EDCN_FINGERPRINT",
         "DUCKDNS_DOMAIN",
         "DUCKDNS_TOKEN",
         "HTTP_PORT",

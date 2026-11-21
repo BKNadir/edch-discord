@@ -10,6 +10,7 @@ import { verifyDiscordSignature } from "./crypto.js";
 import { discordRest } from "./discordRest.js";
 import { syncCommands } from "./syncCommands.js";
 import type { Env } from "./types.js";
+import { edcnConfigured, edcnFaction } from "./edcn.js";
 
 /** Discord's interactions are small; anything bigger isn't one. */
 const MAX_INTERACTION_BYTES = 64 * 1024;
@@ -83,6 +84,8 @@ export function createHandler(factionsText: () => string, publicOrigin?: string)
         now: Date.now(),
         tick: lastTick,
         searchFactions: searchGameFactions,
+        // EDCN only when this copy has its identifier and fingerprint.
+        edcnFaction: edcnConfigured(env) ? (faction) => edcnFaction(env, faction) : undefined,
       });
       if (answer.later) ctx.waitUntil(answer.later());
       return json(200, answer.response);

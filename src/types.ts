@@ -11,6 +11,11 @@ export interface Env {
   LINK_SECRET: string;
   /** Empty for the shared bot; a server id for a squadron's own copy (that server only). */
   DISCORD_GUILD_ID?: string;
+  /** EDCN: the identifier and fingerprint EDCN gave this copy (both, or EDCN isn't asked). */
+  EDCN_APP?: string;
+  EDCN_FINGERPRINT?: string;
+  /** EDCN's address when not the usual one (edcn.ts). */
+  EDCN_URL?: string;
 }
 
 /** A server's settings, kept in a pinned message of its #edch-sync channel. */

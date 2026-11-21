@@ -2,6 +2,10 @@
 // did it. Plain text for a Discord message (at most 2000 characters).
 
 import type { StoredAction } from "./types.js";
+import type { EdcnFactionSystem } from "./edcn.js";
+
+/** Each faction's systems as EDCN sees them now (faction → lower-case system name → data). */
+export type NowInfluence = Map<string, Map<string, EdcnFactionSystem>>;
 
 export interface SystemTotals {
   system: string;
@@ -74,7 +78,12 @@ export function shortCredits(n: number): string {
 }
 
 /** The message text: a heading, then one line per system (cut to fit Discord's limit). */
-export function summaryText(faction: string, periodLabel: string, actions: StoredAction[]): string {
+export function summaryText(
+  faction: string,
+  periodLabel: string,
+  actions: StoredAction[],
+  now?: Map<string, EdcnFactionSystem>,
+): string {
   const totals = totalsBySystem(actions);
   const members = new Set(actions.map((a) => a.userId));
   const head = `**${faction}** · ${periodLabel} · ${actions.length} actions · ${members.size} member${members.size === 1 ? "" : "s"}`;
@@ -88,7 +97,10 @@ export function summaryText(faction: string, periodLabel: string, actions: Store
       t.exploration ? `cartography ${shortCredits(t.exploration)}` : "",
       t.against ? `⚠️ ${t.against} against` : "",
     ].filter(Boolean);
-    return `• **${t.system}**: ${parts.join(" · ")} — ${[...t.members].map((id) => `<@${id}>`).join(" ")}`;
+    // The faction's influence there now (EDCN), when known.
+    const seen = now?.get(t.system.toLowerCase());
+    const influence = seen ? ` · now ${seen.influence.toFixed(1)} %${seen.state && seen.state !== "None" ? ` (${seen.state})` : ""}` : "";
+    return `• **${t.system}**: ${parts.join(" · ")}${influence} — ${[...t.members].map((id) => `<@${id}>`).join(" ")}`;
   });
   let text = head;
   for (const [index, line] of lines.entries()) {
@@ -127,12 +139,13 @@ export function summaryEmbeds(
   factions: string[],
   periodLabel: string,
   actions: StoredAction[],
+  now: NowInfluence = new Map(),
 ): Record<string, unknown>[] {
   const embeds: Record<string, unknown>[] = [];
   let used = 0;
   for (const [faction, own] of byFaction(factions, actions)) {
     if (embeds.length >= 10 || used >= MAX_EMBEDS_TEXT) break;
-    const text = summaryText(faction, periodLabel, own).split("\n").slice(1).join("\n");
+    const text = summaryText(faction, periodLabel, own, now.get(faction)).split("\n").slice(1).join("\n");
     const members = new Set(own.map((a) => a.userId)).size;
     let description = text.length > MAX_DESCRIPTION ? `${text.slice(0, MAX_DESCRIPTION)}…` : text;
     if (used + description.length > MAX_EMBEDS_TEXT) description = "…";

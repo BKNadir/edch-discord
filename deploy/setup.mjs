@@ -272,6 +272,8 @@ async function cloudflareInstall(form) {
     DISCORD_PUBLIC_KEY: form.DISCORD_PUBLIC_KEY,
     DISCORD_BOT_TOKEN: form.DISCORD_BOT_TOKEN,
     DISCORD_GUILD_ID: form.DISCORD_GUILD_ID,
+    EDCN_APP: form.EDCN_APP,
+    EDCN_FINGERPRINT: form.EDCN_FINGERPRINT,
   };
   const names = before ?? [];
   if (!names.includes("LINK_SECRET")) secrets.LINK_SECRET = randomBytes(32).toString("hex");
@@ -640,6 +642,8 @@ async function machineInstall(form) {
         "DISCORD_PUBLIC_KEY",
         "DISCORD_BOT_TOKEN",
         "DISCORD_GUILD_ID",
+        "EDCN_APP",
+        "EDCN_FINGERPRINT",
         "DUCKDNS_DOMAIN",
         "DUCKDNS_TOKEN",
         "HTTP_PORT",
@@ -710,6 +714,8 @@ const CHECKS = {
   DISCORD_PUBLIC_KEY: (v) => /^[0-9a-f]{64}$/i.test(v),
   DISCORD_BOT_TOKEN: (v) => v.length >= 50 && !/\s/.test(v),
   DISCORD_GUILD_ID: (v) => SNOWFLAKE.test(v),
+  EDCN_APP: (v) => /^[a-z0-9-]{1,40}$/.test(v),
+  EDCN_FINGERPRINT: (v) => /^[0-9a-f]{32}$/i.test(v),
   SSH_HOST: (v) => /^[A-Za-z0-9.:-]+$/.test(v),
   SSH_PORT: (v) => /^\d{1,5}$/.test(v) && +v > 0 && +v < 65536,
   SSH_USER: (v) => /^[A-Za-z0-9._-]+$/.test(v),

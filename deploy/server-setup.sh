@@ -107,6 +107,11 @@ umask 077
   for key in DISCORD_APPLICATION_ID DISCORD_PUBLIC_KEY DISCORD_BOT_TOKEN DISCORD_GUILD_ID; do
     printf '%s=%s\n' "$key" "$(get "$key")"
   done
+  # EDCN (optional): the new values, else those of the last install.
+  for key in EDCN_APP EDCN_FINGERPRINT; do
+    value="$(get "$key")"; [ -n "$value" ] || value="$(old "$key")"
+    printf '%s=%s\n' "$key" "$value"
+  done
   printf 'LINK_SECRET=%s\nPUBLIC_URL=https://%s\nPORT=%s\n' "$LINK_SECRET" "$HOST" "$PORT"
   printf 'ADMIN_PORT=%s\nADMIN_TOKEN=%s\nAUTO_UPDATE=%s\n' "$ADMIN_PORT" "$ADMIN_TOKEN" "$AUTO_UPDATE"
 } > "$APP_DIR/bot.env"

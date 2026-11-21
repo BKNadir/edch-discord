@@ -47,9 +47,11 @@ const EDITABLE = {
   DISCORD_PUBLIC_KEY: (v) => /^[0-9a-f]{64}$/i.test(v),
   DISCORD_BOT_TOKEN: (v) => v.length >= 50 && !/\s/.test(v),
   DISCORD_GUILD_ID: (v) => v === "" || /^\d{17,20}$/.test(v),
+  EDCN_APP: (v) => v === "" || /^[a-z0-9-]{1,40}$/.test(v),
+  EDCN_FINGERPRINT: (v) => v === "" || /^[0-9a-f]{32}$/i.test(v),
 };
 /** Shown blank on the page and kept when left blank: never sent back to the browser. */
-const SECRET = new Set(["DISCORD_BOT_TOKEN"]);
+const SECRET = new Set(["DISCORD_BOT_TOKEN", "EDCN_FINGERPRINT"]);
 /** The nightly update runs in this hour (the machine's time). */
 const AUTO_UPDATE_HOUR = 4;
 const STEP_TIMEOUT_MS = 10 * 60_000;

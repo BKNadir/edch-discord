@@ -56,7 +56,8 @@ Commands leave nothing in the channel: every answer is seen by the member only.
 | `/bgs revoke member`                         | admins                        | cancels a member's keys                                                                                                                                       |
 | `/bgs link`                                  | members with the role         | their EDCH key, by direct message (in the answer, seen by them only, when their DMs are closed)                                                               |
 | `/bgs unlink`                                | anyone                        | cancels their own keys                                                                                                                                        |
-| `/bgs summary [period] [faction]`            | members with the role, admins | the squadron's work since the tick, 24 hours or 7 days: one card per faction, or the one chosen                                                               |
+| `/bgs summary [period] [faction]`            | members with the role, admins | the squadron's work since the tick, 24 hours or 7 days: one card per faction, or the one chosen (with each system's influence now, when connected to EDCN)     |
+| `/bgs status [faction]`                      | members with the role, admins | where each followed faction is and how it stands now, from EDCN (below): influence, states, lead over the closest rival, systems at risk                      |
 
 EDCH asks the bot which factions the server follows and sends a report for each one its commander
 worked for. With several factions, the thread lines name the faction.
@@ -213,7 +214,20 @@ first time.
 
 `npm install`, `npx wrangler login`, then `npx wrangler secret put` for `DISCORD_APPLICATION_ID`,
 `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN`, `LINK_SECRET` (any long random text; changing it cancels
-every key) and optionally `DISCORD_GUILD_ID`, and `npm run update` (faction list, deploy).
+every key) and optionally `DISCORD_GUILD_ID`, `EDCN_APP` and `EDCN_FINGERPRINT` (below), and
+`npm run update` (faction list, deploy).
+
+### EDCN (optional)
+
+[EDCN](https://edcn.koinkoin.duckdns.org/) is the EDDN collector of EDCH's maintainer: it keeps
+every system's factions as players' tools report them. Connected to it, the bot answers
+`/bgs status` (where each followed faction is and how it stands now: influence, states, its lead
+over the closest rival, systems at risk marked ⚠️, how old the data is) and `/bgs summary` adds
+each system's influence now. Ask for access on EDCN's page ("Ask for access" tab, as a server
+application); once accepted, put the identifier and the fingerprint it gives in the setup page or
+the admin page (EDCN identifier, EDCN fingerprint), or as the secrets `EDCN_APP` and
+`EDCN_FINGERPRINT`. They stay secrets of your copy, never in the code. The bot then sends EDCN
+only the names of the factions it follows.
 
 ## Setting it up on your server
 

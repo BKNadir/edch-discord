@@ -8,6 +8,7 @@
 #   DISCORD_BOT_TOKEN        developer portal → Bot → Reset Token
 #   LINK_SECRET              any long random text: signs the keys given to EDCH (made once)
 #   DISCORD_GUILD_ID         optional: your server's id, the bot then answers that server only
+#   EDCN_APP, EDCN_FINGERPRINT   optional: what EDCN gave this copy (/bgs status; README, "EDCN")
 name = "edch-discord"
 main = "src/index.ts"
 compatibility_date = "2026-06-01"

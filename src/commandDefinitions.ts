@@ -94,6 +94,20 @@ export const COMMANDS: Record<string, unknown>[] = [
       { type: SUB_COMMAND, name: "unlink", description: "Cancel your EDCH keys" },
       {
         type: SUB_COMMAND,
+        name: "status",
+        description: "Where the followed factions are and how they stand now (from EDCN)",
+        options: [
+          {
+            type: STRING,
+            name: "faction",
+            description: "Only this faction (all followed by default)",
+            autocomplete: true,
+            max_length: 100,
+          },
+        ],
+      },
+      {
+        type: SUB_COMMAND,
         name: "summary",
         description: "What the squadron did for its factions, by system",
         options: [

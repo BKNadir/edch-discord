@@ -11,6 +11,8 @@ import { handleInteraction } from "../dist-test/commands.js";
 import { handleApi } from "../dist-test/api.js";
 import { verifyDiscordSignature } from "../dist-test/crypto.js";
 import { summaryText } from "../dist-test/summary.js";
+import { edcnFactionOf } from "../dist-test/edcn.js";
+import { statusLine } from "../dist-test/status.js";
 
 const SECRET = "test secret, long enough to be a real one";
 const GUILD_A = "1200000000000000001";
@@ -50,7 +52,7 @@ async function bgs(
   roles,
   name,
   options = {},
-  { admin = false, extraEnv = {}, command, channelId } = {},
+  { admin = false, extraEnv = {}, command, channelId, edcnFaction } = {},
 ) {
   const interaction = {
     type: 2,
@@ -70,6 +72,7 @@ async function bgs(
     botUrl: BOT_URL,
     now: NOW,
     tick: async () => null,
+    edcnFaction,
   });
   if (answer.later) {
     await answer.later();
@@ -861,4 +864,44 @@ test("the handler (Cloudflare or Node): home page, unsigned interactions refused
   assert.equal(unsigned.status, 401);
   const noKey = await handle(new Request("http://127.0.0.1:8787/v1/config"), environment, background);
   assert.equal(noKey.status, 401);
+});
+
+// EDCN, as it answers GET /api/v1/faction for "Faction A".
+const EDCN_A = edcnFactionOf({
+  systems: [
+    { system: "Synuefe XR-H d11-102", controlling: true, influence: 42.4, state: "Boom", pending: ["Expansion"], rival: "Rival", rivalInfluence: 40.1, updated: "2026-11-13T17:00:00Z" },
+    { system: "Quiet Place", controlling: false, influence: 12, state: "None", rival: "Big One", rivalInfluence: 55, updated: "2026-11-10T20:00:00Z" },
+    { bad: "row" },
+  ],
+});
+
+test("status: each followed faction's systems from EDCN, thin leads marked; refused without EDCN or the role", async () => {
+  assert.equal(EDCN_A.length, 2, "malformed rows are left out");
+  assert.equal(
+    statusLine(EDCN_A[0], NOW),
+    "👑 **Synuefe XR-H d11-102** 42.4 % · Boom, Expansion soon · +2.3 over Rival ⚠️ · 3 h ago",
+  );
+  assert.equal(statusLine(EDCN_A[1], NOW), "• **Quiet Place** 12.0 % · −43.0 behind Big One ⚠️ · 3 d ago");
+
+  const { discord } = await twoServers();
+  const asked = [];
+  const edcnFaction = async (name) => (asked.push(name), name === "Faction A" ? EDCN_A : []);
+  const card = await bgs(discord, GUILD_A, PILOT, [ROLE_A], "status", {}, { edcnFaction });
+  assert.deepEqual(asked, ["Faction A"]);
+  assert.equal(card.embeds[0].title, "Faction A");
+  assert.match(card.embeds[0].description, /^👑 \*\*Synuefe XR-H d11-102\*\* 42\.4 %/);
+  assert.match(card.embeds[0].footer.text, /2 systems · controls 1 · 2 at risk/);
+  assert.match(await bgs(discord, GUILD_A, PILOT, [ROLE_A], "status"), /isn't connected to EDCN/);
+  assert.match(await bgs(discord, GUILD_A, OUTSIDER, [], "status", {}, { edcnFaction }), /role to see the status/);
+  // EDCN unreachable: said in the card.
+  const down = await bgs(discord, GUILD_A, PILOT, [ROLE_A], "status", {}, { edcnFaction: async () => null });
+  assert.match(down.embeds[0].description, /didn't answer/);
+});
+
+test("summary: each system's influence now, from EDCN, next to the work done", async () => {
+  const now = new Map(EDCN_A.map((s) => [s.system.toLowerCase(), s]));
+  const text = summaryText("Faction A", "since the last BGS tick", [{ ...ACTION, userId: PILOT, faction: "Faction A" }], now);
+  assert.match(text, /\*\*Synuefe XR-H d11-102\*\*: 1 missions \(\+3 inf\.\) · now 42\.4 % \(Boom\) —/);
+  // Without EDCN, as before.
+  assert.doesNotMatch(summaryText("Faction A", "x", [{ ...ACTION, userId: PILOT }]), /now/);
 });
