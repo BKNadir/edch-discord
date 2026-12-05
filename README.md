@@ -12,8 +12,9 @@ running) or on a Linux machine of its own, installed from a PC by a setup page.
 
 **The bot keeps nothing.** Each server's data lives in that server's own channels:
 
-- **`#edch-sync`** (admins and the bot only): the settings (factions followed, role, channels, cancelled
-  keys) in a message the bot pins, and each report in messages of the bot, the data compressed in
+- **`#edch-sync`** (admins and the bot only): the settings (factions followed, role, BGS managers
+  role, channels, cancelled keys) in a message the bot pins, each objective in a message of its own
+  the bot pins (up to 25), and each report in messages of the bot, the data compressed in
   a spoiler.
 - **`#edch-bgs`** (the `BGS` role, admins and the bot), a forum, read-only (only the bot writes;
   set up again to apply it to an older channel). Forums need a Community server: elsewhere it is a
@@ -24,7 +25,8 @@ running) or on a Linux machine of its own, installed from a PC by a setup page.
   "🛰️ Factions status" post there shows how each followed faction stands, updated every 15 minutes.
   Discord archives a thread after 3 days without a line (a quiet system); the next report about it
   reopens it. After each BGS tick, the first report posts the past day's recap there (a post of
-  its own in a forum).
+  its own in a forum). A "🎯 Objectives" post lists the squadron's objectives (attacks, then
+  defences), with each faction's influence now when connected to EDCN.
 
 A server's data is read only for that server: Discord signs every command with the server it comes
 from, and the key a member gives EDCH is signed by the bot with its server and channel (it can't be
@@ -54,10 +56,11 @@ Commands leave nothing in the channel: every answer is seen by the member only.
 | `/bgs faction remove name`                   | admins                        | stops following a faction (what was reported for it stays)                                                                                                    |
 | `/bgs faction default name`                  | admins                        | the faction shown first                                                                                                                                       |
 | `/bgs faction list`                          | members with the role, admins | the factions followed, as a card; admins also get menus there to change the default or remove one                                                             |
+| `/bgs manager [role]`                        | admins                        | the role of the BGS managers, who create and edit the objectives from EDCH without being admins; without `role`, removes it                                   |
 | `/bgs revoke member`                         | admins                        | cancels a member's keys                                                                                                                                       |
 | `/bgs link`                                  | members with the role         | their EDCH key, by direct message (in the answer, seen by them only, when their DMs are closed)                                                               |
 | `/bgs unlink`                                | anyone                        | cancels their own keys                                                                                                                                        |
-| `/bgs summary [period] [faction]`            | members with the role, admins | the squadron's work since the tick, 24 hours or 7 days: one card per faction, or the one chosen (with each system's influence now, when connected to EDCN)     |
+| `/bgs summary [period] [faction]`            | members with the role, admins | the squadron's work since the tick, 24 hours or 7 days: one card per faction, or the one chosen (with each system's influence now, when connected to EDCN)    |
 | `/bgs status [faction]`                      | members with the role, admins | where each followed faction is and how it stands now, from EDCN (below): influence, states, lead over the closest rival, systems at risk                      |
 
 EDCH asks the bot which factions the server follows and sends a report for each one its commander
@@ -70,7 +73,20 @@ bundled with the bot: `npm run update` builds it from EDSM's nightly dump of the
 still be typed in full. The factions already
 followed are offered in `remove`, `default` and `summary`.
 
-`setup`, `revoke` and `faction add|remove|default` are listed to everyone (Discord shows every subcommand) but the bot refuses
+### Objectives
+
+Admins and the BGS managers create the objectives from EDCH (BGS page): a system, a faction, attack
+or defence, the goal (raise or lower its influence, reach or avoid a state, win or lose a conflict),
+a priority, an optional deadline and a description. Every member sees them in EDCH and in the
+"🎯 Objectives" post. Admins can also add or remove a followed faction from EDCH (Settings →
+Discord). The rank is checked on Discord at each request (owner, Administrator or Manage Server:
+admin; the role set by `/bgs manager`: manager), so removing the role takes effect at once.
+
+Routes EDCH calls with the member's key: `GET /v1/config` (factions, server name, link to
+`#edch-bgs`, the member's rank), `GET|POST /v1/objectives`, `POST|DELETE /v1/objectives/<id>`,
+`POST /v1/factions/add|remove`.
+
+`setup`, `manager`, `revoke` and `faction add|remove|default` are listed to everyone (Discord shows every subcommand) but the bot refuses
 them to anyone without the Administrator or Manage Server right. Removing the role stops a member's reports at once; their past
 reports still count.
 
@@ -243,8 +259,8 @@ only the names of the factions it follows.
    `#edch-sync` the bot sees, reads the history, sends, manages and pins; in `#edch-bgs` it also
    creates posts or threads and writes in them) and give `role`.
 2. Give the role to the members who report.
-3. Each member: `/bgs link`, then in EDCH, Sync → Connect to the Discord bot, paste the key from
-   the direct message and tick "Send BGS reports". The message also says to mute `#edch-bgs`.
+3. Each member: `/bgs link`, then in EDCH, Settings → Discord, paste the key from
+   the direct message (one key per server: EDCH can be linked to several) and tick "Send BGS reports". The message also says to mute `#edch-bgs`.
 
 ## Development
 

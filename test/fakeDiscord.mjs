@@ -88,6 +88,17 @@ export function fakeDiscord() {
     async guildRoles(guildId) {
       return guilds.get(guildId)?.roles ?? [];
     },
+    async guildInfo(guildId) {
+      const g = guilds.get(guildId);
+      if (!g) throw new DiscordHttpError(404, "GET guild");
+      return { name: g.name, ownerId: g.ownerId };
+    },
+    async deleteMessage(channelId, messageId) {
+      const c = channels.get(channelId);
+      if (!c) throw new DiscordHttpError(404, "DELETE message");
+      c.messages = c.messages.filter((m) => m.id !== messageId);
+      c.pins.delete(messageId);
+    },
     async createRole(guildId, name) {
       const g = guilds.get(guildId);
       if (g.readOnly) throw new DiscordHttpError(403, "POST roles");
@@ -162,9 +173,14 @@ export function fakeDiscord() {
     dms,
     closedDms,
     calls,
-    addGuild(guildId, { channelName = "edch-sync", withChannel = true, readOnly = false, community = true } = {}) {
+    addGuild(
+      guildId,
+      { channelName = "edch-sync", withChannel = true, readOnly = false, community = true, name, ownerId = "0" } = {},
+    ) {
       const channelId = newId();
       guilds.set(guildId, {
+        name: name ?? `Server ${guildId.slice(-2)}`,
+        ownerId,
         channels: withChannel ? [{ id: channelId, name: channelName, type: 0 }] : [],
         roles: [],
         members: new Map(),
@@ -179,6 +195,10 @@ export function fakeDiscord() {
     },
     setMember(guildId, userId, roles) {
       guilds.get(guildId).members.set(userId, roles);
+    },
+    /** A role of the server with these permission bits (Discord's string). */
+    addRole(guildId, id, name, permissions = "0") {
+      guilds.get(guildId).roles.push({ id, name, permissions });
     },
     removeMember(guildId, userId) {
       guilds.get(guildId).members.delete(userId);

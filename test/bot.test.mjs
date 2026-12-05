@@ -188,7 +188,12 @@ test("commands: setup for admins, link needs the role, the key works for EDCH", 
   const key = await linkKey(discord, GUILD_A, PILOT, [ROLE_A]);
   assert.ok(key);
   const config = await handleApi("GET", "/v1/config", `Bearer ${key}`, null, env(), discord.api);
-  assert.deepEqual(config, { status: 200, body: { faction: "Faction A", factions: ["Faction A"] } });
+  assert.equal(config.status, 200);
+  assert.equal(config.body.faction, "Faction A");
+  assert.deepEqual(config.body.factions, ["Faction A"]);
+  assert.equal(config.body.rank, "member");
+  assert.equal(config.body.server.name, "Server 01");
+  assert.match(config.body.server.bgsUrl, new RegExp(`^https://discord\\.com/channels/${GUILD_A}/\\d+$`));
   const sent = await handleApi(
     "POST",
     "/v1/report",
@@ -870,8 +875,25 @@ test("the handler (Cloudflare or Node): home page, unsigned interactions refused
 // EDCN, as it answers GET /api/v1/faction for "Faction A".
 const EDCN_A = edcnFactionOf({
   systems: [
-    { system: "Synuefe XR-H d11-102", controlling: true, influence: 42.4, state: "Boom", pending: ["Expansion"], rival: "Rival", rivalInfluence: 40.1, updated: "2026-11-13T17:00:00Z" },
-    { system: "Quiet Place", controlling: false, influence: 12, state: "None", rival: "Big One", rivalInfluence: 55, updated: "2026-11-10T20:00:00Z" },
+    {
+      system: "Synuefe XR-H d11-102",
+      controlling: true,
+      influence: 42.4,
+      state: "Boom",
+      pending: ["Expansion"],
+      rival: "Rival",
+      rivalInfluence: 40.1,
+      updated: "2026-11-13T17:00:00Z",
+    },
+    {
+      system: "Quiet Place",
+      controlling: false,
+      influence: 12,
+      state: "None",
+      rival: "Big One",
+      rivalInfluence: 55,
+      updated: "2026-11-10T20:00:00Z",
+    },
     { bad: "row" },
   ],
 });
@@ -901,7 +923,12 @@ test("status: each followed faction's systems from EDCN, thin leads marked; refu
 
 test("summary: each system's influence now, from EDCN, next to the work done", async () => {
   const now = new Map(EDCN_A.map((s) => [s.system.toLowerCase(), s]));
-  const text = summaryText("Faction A", "since the last BGS tick", [{ ...ACTION, userId: PILOT, faction: "Faction A" }], now);
+  const text = summaryText(
+    "Faction A",
+    "since the last BGS tick",
+    [{ ...ACTION, userId: PILOT, faction: "Faction A" }],
+    now,
+  );
   assert.match(text, /\*\*Synuefe XR-H d11-102\*\*: 1 missions \(\+3 inf\.\) · now 42\.4 % \(Boom\) —/);
   // Without EDCN, as before.
   assert.doesNotMatch(summaryText("Faction A", "x", [{ ...ACTION, userId: PILOT }]), /now/);
@@ -946,4 +973,156 @@ test("factions status: one post kept up to date on its own, reopened when archiv
 
   // Without EDCN's settings, the run does nothing.
   assert.equal(await updateAllStatus(discord.api, env(), NOW), 0);
+});
+
+const MANAGER = "1300000000000000004";
+const ADMIN_ROLE = "1400000000000000010";
+const MANAGER_ROLE = "1400000000000000011";
+const OBJECTIVE = {
+  system: "Sol",
+  faction: "Faction A",
+  kind: "defence",
+  goal: "raiseInfluence",
+  target: 40,
+  priority: "high",
+  deadline: "2026-12-20",
+  description: "Missions for Faction A, it lost 5 points this week.",
+};
+const call = (method, path, key, body) =>
+  handleApi(
+    method,
+    path,
+    `Bearer ${key}`,
+    body === undefined ? null : JSON.stringify(body),
+    env(),
+    discord_.api,
+    undefined,
+    () => NOW,
+  );
+let discord_;
+
+/** Server A with an admin (by role), a BGS manager-to-be and a pilot, each with their key. */
+async function serverWithRanks() {
+  const setup = await twoServers();
+  discord_ = setup.discord;
+  setup.discord.addRole(GUILD_A, ADMIN_ROLE, "Admins", "8");
+  setup.discord.setMember(GUILD_A, ADMIN, [ROLE_A, ADMIN_ROLE]);
+  setup.discord.setMember(GUILD_A, MANAGER, [ROLE_A, MANAGER_ROLE]);
+  const keys = {
+    admin: await linkKey(setup.discord, GUILD_A, ADMIN, [ROLE_A, ADMIN_ROLE]),
+    manager: await linkKey(setup.discord, GUILD_A, MANAGER, [ROLE_A, MANAGER_ROLE]),
+    pilot: await linkKey(setup.discord, GUILD_A, PILOT, [ROLE_A]),
+  };
+  return { ...setup, keys };
+}
+
+test("ranks: the owner and admin roles are admins, /bgs manager makes managers, the rest members", async () => {
+  const { discord, keys } = await serverWithRanks();
+  const rank = async (key) => (await call("GET", "/v1/config", key)).body.rank;
+  assert.equal(await rank(keys.admin), "admin");
+  assert.equal(await rank(keys.manager), "member");
+  assert.equal(await rank(keys.pilot), "member");
+  assert.match(await bgs(discord, GUILD_A, PILOT, [ROLE_A], "manager", { role: MANAGER_ROLE }), /Only admins/);
+  assert.match(
+    await bgs(discord, GUILD_A, ADMIN, [ROLE_A, ADMIN_ROLE], "manager", { role: MANAGER_ROLE }, { admin: true }),
+    /BGS managers/,
+  );
+  assert.equal(await rank(keys.manager), "manager");
+  // The server's owner, without any admin role.
+  discord.guild(GUILD_A).ownerId = PILOT;
+  assert.equal(await rank(keys.pilot), "admin");
+  // Setting up again keeps the managers' role.
+  await bgs(discord, GUILD_A, ADMIN, [ROLE_A, ADMIN_ROLE], "setup", { role: ROLE_A }, { admin: true });
+  assert.equal(await rank(keys.manager), "manager");
+  // No role any more: admins only.
+  await bgs(discord, GUILD_A, ADMIN, [ROLE_A, ADMIN_ROLE], "manager", {}, { admin: true });
+  assert.equal(await rank(keys.manager), "member");
+});
+
+test("objectives: set by managers and admins from EDCH, read by members, the post kept up to date", async () => {
+  const { discord, keys } = await serverWithRanks();
+  await bgs(discord, GUILD_A, ADMIN, [ROLE_A, ADMIN_ROLE], "manager", { role: MANAGER_ROLE }, { admin: true });
+  assert.deepEqual((await call("POST", "/v1/objectives", keys.pilot, OBJECTIVE)).body, { error: "notAllowed" });
+
+  const made = await call("POST", "/v1/objectives", keys.manager, OBJECTIVE);
+  assert.equal(made.status, 200);
+  const id = made.body.objective.id;
+  assert.match(id, /^\d{17,20}$/);
+  const attack = {
+    ...OBJECTIVE,
+    system: "Lave",
+    faction: "Rival Faction",
+    kind: "attack",
+    goal: "reachState",
+    state: "Retreat",
+    priority: "normal",
+    target: undefined,
+  };
+  assert.equal((await call("POST", "/v1/objectives", keys.admin, attack)).status, 200);
+
+  const listed = await call("GET", "/v1/objectives", keys.pilot);
+  assert.equal(listed.body.objectives.length, 2);
+  assert.equal(listed.body.objectives[0].system, "Sol", "high priority first");
+  assert.equal(listed.body.objectives[0].author, undefined, "who set it isn't sent to EDCH");
+
+  // The post in #edch-bgs: attacks and defences apart.
+  const post = discord.threadList(bgsChannel(discord, GUILD_A)).find((t) => t.name === "🎯 Objectives");
+  const text = () =>
+    JSON.stringify(discord.threadList(bgsChannel(discord, GUILD_A)).find((t) => t.id === post.id).messages[0]);
+  assert.match(text(), /Defences/);
+  assert.match(text(), /Retreat/);
+
+  // Changed (done), refused when wrong, removed.
+  const done = await call("POST", `/v1/objectives/${id}`, keys.manager, { ...OBJECTIVE, done: true });
+  assert.equal(done.body.objective.done, true);
+  assert.equal(done.body.objective.created, made.body.objective.created);
+  assert.match(text(), /✅/);
+  const noState = await call("POST", "/v1/objectives", keys.manager, { ...attack, state: undefined });
+  assert.deepEqual(noState.body, { error: "badFormat" });
+  assert.equal((await call("DELETE", `/v1/objectives/${id}`, keys.manager)).status, 200);
+  assert.equal((await call("DELETE", `/v1/objectives/${id}`, keys.manager)).status, 404);
+  assert.equal((await call("GET", "/v1/objectives", keys.pilot)).body.objectives.length, 1);
+
+  // The managers' role taken away: refused at once.
+  discord.setMember(GUILD_A, MANAGER, [ROLE_A]);
+  assert.deepEqual((await call("POST", "/v1/objectives", keys.manager, OBJECTIVE)).body, { error: "notAllowed" });
+
+  // Server B never sees A's objectives.
+  discord.setMember(GUILD_B, OUTSIDER, [ROLE_B]);
+  const keyB = await linkKey(discord, GUILD_B, OUTSIDER, [ROLE_B]);
+  assert.deepEqual((await call("GET", "/v1/objectives", keyB)).body, { objectives: [] });
+});
+
+test("objectives post: each objective's influence now, from EDCN", async () => {
+  const { objectivesPayload } = await import("../dist-test/objectives.js");
+  const influence = new Map([
+    ["faction a", new Map([["sol", { system: "Sol", influence: 34.2, controlling: true, state: "Boom" }]])],
+  ]);
+  const payload = objectivesPayload(
+    [{ ...OBJECTIVE, id: "1", author: ADMIN, created: "", updated: "", done: false }],
+    influence,
+    NOW,
+  );
+  assert.match(JSON.stringify(payload), /now 34\.2 %, Boom/);
+  assert.match(JSON.stringify(payload), /to 40 %/);
+});
+
+test("factions from EDCH: admins add and remove, others refused", async () => {
+  const { keys } = await serverWithRanks();
+  assert.deepEqual((await call("POST", "/v1/factions/add", keys.pilot, { name: "Faction C" })).body, {
+    error: "notAllowed",
+  });
+  assert.deepEqual((await call("POST", "/v1/factions/add", keys.admin, { name: "Faction C" })).body, {
+    factions: ["Faction A", "Faction C"],
+  });
+  assert.deepEqual((await call("POST", "/v1/factions/add", keys.admin, { name: "faction c" })).body, {
+    error: "alreadyFollowed",
+  });
+  assert.deepEqual((await call("GET", "/v1/config", keys.pilot)).body.factions, ["Faction A", "Faction C"]);
+  assert.deepEqual((await call("POST", "/v1/factions/remove", keys.admin, { name: "FACTION C" })).body, {
+    factions: ["Faction A"],
+  });
+  assert.deepEqual((await call("POST", "/v1/factions/remove", keys.admin, { name: "Nobody" })).body, {
+    error: "notFollowed",
+  });
 });

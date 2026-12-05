@@ -27,6 +27,11 @@ export interface GuildConfig {
   factions: string[];
   /** The role a member needs to link EDCH and to report. */
   roleId: string;
+  /**
+   * The BGS managers' role, chosen by an admin (/bgs manager): its members manage the objectives
+   * from EDCH without being admins. None: admins only.
+   */
+  managerRoleId?: string;
   /** The channel people read (threads by system, daily recap); the data channel when missing. */
   bgsChannelId?: string;
   /** The reading channel is a forum (a post per system); a text channel with threads otherwise. */
@@ -42,6 +47,8 @@ export interface GuildConfig {
    * thread) and message.
    */
   statusPost?: { channelId: string; messageId: string };
+  /** The objectives post the bot keeps up to date (objectives.ts), like the status post. */
+  objectivesPost?: { channelId: string; messageId: string };
 }
 
 /** What EDCH counts (docs/BGS_SYNC.md in EDCH). */
@@ -117,7 +124,10 @@ export interface DiscordApi {
   /** The member's roles on the server, or null when they're not (or no longer) a member. */
   memberRoles(guildId: string, userId: string): Promise<string[] | null>;
   guildChannels(guildId: string): Promise<DiscordChannel[]>;
-  guildRoles(guildId: string): Promise<{ id: string; name: string }[]>;
+  /** The server's roles, with their permission bits (a string, as Discord gives them). */
+  guildRoles(guildId: string): Promise<{ id: string; name: string; permissions?: string }[]>;
+  /** The server's name and owner. */
+  guildInfo(guildId: string): Promise<{ name: string; ownerId: string }>;
   /** Creates a role without any permission of its own (needs Manage Roles). */
   createRole(guildId: string, name: string): Promise<string>;
   /**
@@ -158,6 +168,8 @@ export interface DiscordApi {
   /** Reopens an archived thread or forum post of the bot, so its messages can be edited. */
   reopenThread(threadId: string): Promise<void>;
   pinMessage(channelId: string, messageId: string): Promise<void>;
+  /** Deletes a message of the bot (an objective that was removed). */
+  deleteMessage(channelId: string, messageId: string): Promise<void>;
   /** Sends a direct message; false when the member doesn't accept them from the server's members. */
   sendDirectMessage(userId: string, content: string): Promise<boolean>;
   /** Replaces the answer to an interaction that was deferred (its token is valid 15 minutes). */

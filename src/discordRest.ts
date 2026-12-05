@@ -60,7 +60,12 @@ export function discordRest(botToken: string): DiscordApi {
       return ((await response.json()) as { roles: string[] }).roles;
     },
     guildChannels: (guildId) => json<DiscordChannel[]>("GET", `/guilds/${guildId}/channels`),
-    guildRoles: (guildId) => json<{ id: string; name: string }[]>("GET", `/guilds/${guildId}/roles`),
+    guildRoles: (guildId) =>
+      json<{ id: string; name: string; permissions?: string }[]>("GET", `/guilds/${guildId}/roles`),
+    async guildInfo(guildId) {
+      const guild = await json<{ name: string; owner_id: string }>("GET", `/guilds/${guildId}`);
+      return { name: guild.name, ownerId: guild.owner_id };
+    },
     async createRole(guildId, name) {
       const role = await json<{ id: string }>("POST", `/guilds/${guildId}/roles`, {
         name,
@@ -147,6 +152,11 @@ export function discordRest(botToken: string): DiscordApi {
     async pinMessage(channelId, messageId) {
       const response = await call("PUT", `/channels/${channelId}/pins/${messageId}`);
       if (!response.ok) throw new Error(`Discord pin: ${response.status}`);
+    },
+    async deleteMessage(channelId, messageId) {
+      const response = await call("DELETE", `/channels/${channelId}/messages/${messageId}`);
+      // Already gone: what was asked is done.
+      if (!response.ok && response.status !== 404) throw new DiscordHttpError(response.status, "DELETE message");
     },
     async sendDirectMessage(userId, content) {
       try {

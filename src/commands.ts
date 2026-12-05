@@ -10,6 +10,8 @@
 //   /bgs faction add|remove|default name         the factions followed (allies on the same server):
 //       up to MAX_FACTIONS, the default first; EDCH sends a report for each
 //   /bgs revoke member                            cancels a member's keys
+//   /bgs manager [role]                           the BGS managers' role: its members manage the
+//       objectives from EDCH without being admins (no role: admins only)
 // Members with the role (admins too):
 //   /bgs faction list      the factions followed, as a card; admins also get menus to change them
 //   /bgs link              their EDCH key, by direct message
@@ -205,7 +207,7 @@ export async function handleInteraction(interaction: Interaction, ctx: Context):
   // The bot's id: from the settings, or from Discord's own message when it isn't set.
   const botId = ctx.env.DISCORD_APPLICATION_ID || interaction.application_id;
   const admin = isAdmin(member.permissions);
-  const ADMIN_ONLY = new Set(["setup", "revoke", "faction add", "faction remove", "faction default"]);
+  const ADMIN_ONLY = new Set(["setup", "revoke", "manager", "faction add", "faction remove", "faction default"]);
   const NOT_ADMIN = "Only admins (Administrator or Manage Server) can configure the EDCH bot.";
   // Configuring is for admins; every subcommand is listed to everyone, so it's checked here.
   if (interaction.type === COMMAND && ADMIN_ONLY.has(path) && !admin) return reply(NOT_ADMIN);
@@ -424,6 +426,8 @@ export async function handleInteraction(interaction: Interaction, ctx: Context):
           else factionNote = `**${faction}** isn't added: the bot follows ${MAX_FACTIONS} factions at most.`;
         }
         const config: GuildConfig = {
+          // What setting up doesn't change is kept (the BGS managers' role, the bot's posts).
+          ...found?.config,
           factions,
           roleId,
           bgsChannelId: bgsId,
@@ -447,6 +451,20 @@ export async function handleInteraction(interaction: Interaction, ctx: Context):
       });
     }
 
+    case "manager": {
+      const role = String(option("role") ?? "");
+      if (role && !/^\d{17,20}$/.test(role)) return reply("Choose a role.");
+      return deferred(async () => {
+        const loaded = await load();
+        if (typeof loaded === "string") return loaded;
+        const config = { ...loaded.config, managerRoleId: role || undefined };
+        await writeConfig(ctx.api, loaded.channelId, config, loaded.messageId);
+        return role
+          ? `Members with <@&${role}> are BGS managers: they set the squadron's objectives from EDCH (BGS page). They also need <@&${loaded.config.roleId}> to link EDCH. Admins always can.`
+          : "No BGS managers' role any more: only admins set the objectives from EDCH.";
+      });
+    }
+
     case "link":
       return deferred(async () => {
         const loaded = await load();
@@ -464,7 +482,7 @@ export async function handleInteraction(interaction: Interaction, ctx: Context):
           "```",
           key,
           "```",
-          'In EDCH: Sync → Connect to the Discord bot → paste the key and tick "Send BGS reports". Keep it to yourself: it reports in your name. `/bgs unlink` cancels it.',
+          'In EDCH: Settings → Discord → paste the key and tick "Send BGS reports". Keep it to yourself: it reports in your name. `/bgs unlink` cancels it.',
           loaded.config.bgsChannelId
             ? `🔕 Mute <#${loaded.config.bgsChannelId}> on this server (right-click → Mute Channel → Until I turn it back on): the bot writes there each time a member reports, so you'd keep getting unread marks, on every server where you linked EDCH.`
             : "",
@@ -549,7 +567,9 @@ export async function handleInteraction(interaction: Interaction, ctx: Context):
           if (index < 0) return `**${factionName}** isn't followed: \`/bgs faction list\` shows those that are.`;
           factions = [factions[index]];
         }
-        const found = await Promise.all(factions.map(async (name) => ({ name, systems: await ctx.edcnFaction!(name) })));
+        const found = await Promise.all(
+          factions.map(async (name) => ({ name, systems: await ctx.edcnFaction!(name) })),
+        );
         return { embeds: statusEmbeds(found, ctx.now) };
       });
 

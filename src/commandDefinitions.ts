@@ -90,6 +90,12 @@ export const COMMANDS: Record<string, unknown>[] = [
         description: "Admins: cancel a member's EDCH keys",
         options: [{ type: USER, name: "member", description: "The member", required: true }],
       },
+      {
+        type: SUB_COMMAND,
+        name: "manager",
+        description: "Admins: the BGS managers' role (they set the objectives from EDCH)",
+        options: [{ type: ROLE, name: "role", description: "The managers' role (leave empty: admins only)" }],
+      },
       { type: SUB_COMMAND, name: "link", description: "Get the key that links your EDCH (by direct message)" },
       { type: SUB_COMMAND, name: "unlink", description: "Cancel your EDCH keys" },
       {

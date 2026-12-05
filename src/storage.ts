@@ -154,18 +154,23 @@ export async function readConfig(
         if (/^\d{17,20}$/.test(user) && Number.isInteger(time)) revoked[user] = time as number;
       const recapTick = typeof raw.recap === "string" && Number.isFinite(Date.parse(raw.recap)) ? raw.recap : undefined;
       const id = (value: unknown) => (typeof value === "string" && /^\d{17,20}$/.test(value) ? value : undefined);
-      const statusChannel = id(raw.status?.c);
-      const statusMessage = id(raw.status?.m);
+      const post = (value: { c?: unknown; m?: unknown } | undefined) => {
+        const channelId = id(value?.c);
+        const postMessage = id(value?.m);
+        return channelId && postMessage ? { channelId, messageId: postMessage } : undefined;
+      };
       return {
         config: {
           factions,
           roleId: raw.role,
+          managerRoleId: id(raw.mgr),
           bgsChannelId: id(raw.bgs),
           bgsForum: raw.forum === true || undefined,
           linkChannelId: id(raw.link),
           revoked,
           recapTick,
-          statusPost: statusChannel && statusMessage ? { channelId: statusChannel, messageId: statusMessage } : undefined,
+          statusPost: post(raw.status),
+          objectivesPost: post(raw.obj),
         },
         messageId: message.id,
       };
@@ -183,15 +188,18 @@ export function configMessage(config: GuildConfig): string {
     v: 1,
     factions: config.factions,
     role: config.roleId,
+    mgr: config.managerRoleId,
     bgs: config.bgsChannelId,
     forum: config.bgsForum || undefined,
     link: config.linkChannelId,
     revoked: config.revoked,
     recap: config.recapTick,
     status: config.statusPost ? { c: config.statusPost.channelId, m: config.statusPost.messageId } : undefined,
+    obj: config.objectivesPost ? { c: config.objectivesPost.channelId, m: config.objectivesPost.messageId } : undefined,
   });
   const followed = config.factions.length ? config.factions.map((f) => `**${f}**`).join(", ") : "none yet";
-  return `**EDCH settings** (written by the bot: change them with /bgs setup and /bgs faction)\nFactions: ${followed} · role: <@&${config.roleId}>\n\`\`\`json\n${json}\n\`\`\``;
+  const managers = config.managerRoleId ? ` · BGS managers: <@&${config.managerRoleId}>` : "";
+  return `**EDCH settings** (written by the bot: change them with /bgs setup, /bgs faction and /bgs manager)\nFactions: ${followed} · role: <@&${config.roleId}>${managers}\n\`\`\`json\n${json}\n\`\`\``;
 }
 
 /** Writes the settings: edits the pinned message, or posts and pins a new one. */
